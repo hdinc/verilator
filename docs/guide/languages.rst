@@ -351,6 +351,12 @@ Assertions
 Verilator partially supports assertions and assertion-driven functional
 coverage.
 
+``strong(sequence_expr)`` and ``weak(sequence_expr)`` are parsed in nested
+property expressions, including implication consequents. Nested forms
+currently report ``UNSUPPORTED`` when assertions are enabled. Use
+:vlopt:`--no-assert` to discard concurrent directives without evaluating
+their temporal expressions.
+
 Coverage
 --------
 

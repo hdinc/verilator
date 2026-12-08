@@ -15,6 +15,9 @@
 //*************************************************************************
 // V3AssertElab's Transformations:
 //
+//  Before V3Width, discard disabled concurrent directives and declarations
+//  not reachable from retained references, including sequence event controls.
+//
 //  Runs after V3Width and before V3WidthCommit, so that V3WidthCommit checks
 //  each inlined body in the context of its instance, e.g. that a function
 //  holds no cycle delay (IEEE 1800-2023 13.4).
@@ -61,6 +64,43 @@
 #include <vector>
 
 VL_DEFINE_DEBUG_FUNCTIONS;
+
+//######################################################################
+
+// Remove disabled concurrent directives and declarations unused outside them.
+class AssertPruneVisitor final : public VNVisitor {
+    // NODE STATE
+    // AstNodeSchema::user1() -> bool. Reachable from a retained reference.
+    const VNUser1InUse m_inuser1;
+
+    // STATE
+    std::vector<AstNodeSchema*> m_declarations;
+
+    // VISITORS
+    void visit(AstNodeCoverOrAssert* nodep) override {
+        if (!nodep->immediate() || VN_IS(nodep, Restrict)) {
+            VL_DO_DANGLING(pushDeletep(nodep->unlinkFrBack()), nodep);
+            return;
+        }
+        iterateChildren(nodep);
+    }
+    void visit(AstProperty* nodep) override { m_declarations.push_back(nodep); }
+    void visit(AstSequence* nodep) override { m_declarations.push_back(nodep); }
+    void visit(AstSchemaRef* nodep) override {
+        AstNodeSchema* const schemap = nodep->schemap();
+        if (!schemap->user1SetOnce()) iterateChildren(schemap);
+        iterateChildren(nodep);
+    }
+    void visit(AstNode* nodep) override { iterateChildren(nodep); }
+
+public:
+    explicit AssertPruneVisitor(AstNetlist* nodep) {
+        iterate(nodep);
+        for (AstNodeSchema* const declp : m_declarations) {
+            if (!declp->user1()) VL_DO_DANGLING(pushDeletep(declp->unlinkFrBack()), declp);
+        }
+    }
+};
 
 //######################################################################
 
@@ -363,6 +403,12 @@ class AssertElabVisitor final : public VNVisitor {
         m_inPropExpr = true;
         iterateAndNextNull(nodep->propp());
     }
+    void visit(AstStrongWeak* nodep) override {
+        nodep->v3warn(E_UNSUPPORTED, "Unsupported: " << nodep->verilogKwd()
+                                                     << " in a nested property expression");
+        nodep->replaceWith(new AstConst{nodep->fileline(), AstConst::BitFalse{}});
+        VL_DO_DANGLING(pushDeletep(nodep), nodep);
+    }
     void visit(AstEventually* nodep) override {
         if (nodep->loBoundp() && !checkSvaEventuallyBounds(nodep)) {
             nodep->replaceWith(new AstConst{nodep->fileline(), AstConst::BitFalseErroring{}});
@@ -413,6 +459,12 @@ public:
 
 //######################################################################
 // Top AssertElab class
+
+void V3AssertElab::assertPruneAll(AstNetlist* nodep) {
+    UINFO(2, __FUNCTION__ << ":");
+    { AssertPruneVisitor{nodep}; }
+    V3Global::dumpCheckGlobalTree("assertprune", 0, dumpTreeEitherLevel() >= 3);
+}
 
 void V3AssertElab::assertElabAll(AstNetlist* nodep) {
     UINFO(2, __FUNCTION__ << ":");

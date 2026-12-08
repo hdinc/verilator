@@ -27,6 +27,7 @@ class AstNetlist;
 class V3AssertElab final {
 public:
     static void assertElabAll(AstNetlist* nodep) VL_MT_DISABLED;
+    static void assertPruneAll(AstNetlist* nodep) VL_MT_DISABLED;
 };
 
 #endif  // Guard

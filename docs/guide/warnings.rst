@@ -2681,6 +2681,10 @@ List Of Warnings
    A typical workaround is to rewrite the construct into a more common
    alternative language construct.
 
+   For unsupported operators in concurrent assertions, :vlopt:`--no-assert`
+   discards concurrent directives before temporal checking. The source must
+   still parse successfully.
+
    Alternatively, check if other tools support the construct, and if so,
    please consider submitting a github pull request against the Verilator
    sources to implement the missing unsupported feature.

@@ -975,6 +975,16 @@ class LinkParseVisitor final : public VNVisitor {
             clockedp->replaceWith(clockedp->exprp()->unlinkFrBack());
             VL_DO_DANGLING(pushDeletep(clockedp), clockedp);
         }
+        AstNodeExpr* strengthExprp = nodep->propp();
+        while (const AstSClocked* const innerClockedp = VN_CAST(strengthExprp, SClocked)) {
+            strengthExprp = innerClockedp->exprp();
+        }
+        if (AstStrongWeak* const strengthp = VN_CAST(strengthExprp, StrongWeak)) {
+            nodep->propStrength(strengthp->isStrong() ? VPropStrength::STRONG
+                                                      : VPropStrength::WEAK);
+            strengthp->replaceWith(strengthp->exprp()->unlinkFrBack());
+            VL_DO_DANGLING(pushDeletep(strengthp), strengthp);
+        }
         iterateChildren(nodep);
     }
 

@@ -590,6 +590,13 @@ module t (/*AUTOARG*/
   assert_prop_weak: assert property (@(posedge clk) weak(in));
   cover_prop_strong: cover property (@(posedge clk) strong(in));
 
+  property prop_nested_strong;
+    not strong(in ##1 in);
+  endproperty
+  property prop_nested_weak;
+    not weak(in);
+  endproperty
+
   int a;
   int ao;
 

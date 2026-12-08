@@ -1,0 +1,46 @@
+%Error-UNSUPPORTED: t/t_prop_strength_unsup.v:8:41: Unsupported: strong in a nested property expression
+                                                  : ... note: In instance 't'
+    8 |   assert property (@(posedge clk) a |-> strong (##[0:$] a));
+      |                                         ^~~~~~
+                    ... For error description see https://verilator.org/warn/UNSUPPORTED?v=latest
+%Error-UNSUPPORTED: t/t_prop_strength_unsup.v:9:41: Unsupported: strong in a nested property expression
+                                                  : ... note: In instance 't'
+    9 |   assert property (@(posedge clk) a |=> strong (a ##1 a));
+      |                                         ^~~~~~
+%Error-UNSUPPORTED: t/t_prop_strength_unsup.v:10:41: Unsupported: weak in a nested property expression
+                                                   : ... note: In instance 't'
+   10 |   assert property (@(posedge clk) a |-> weak (a ##1 a));
+      |                                         ^~~~
+%Error-UNSUPPORTED: t/t_prop_strength_unsup.v:11:39: Unsupported: strong in a nested property expression
+                                                   : ... note: In instance 't'
+   11 |   assert property (@(posedge clk) not strong (a));
+      |                                       ^~~~~~
+%Error-UNSUPPORTED: t/t_prop_strength_unsup.v:12:35: Unsupported: strong in a nested property expression
+                                                   : ... note: In instance 't'
+   12 |   assert property (@(posedge clk) strong (a) and weak (a));
+      |                                   ^~~~~~
+%Error-UNSUPPORTED: t/t_prop_strength_unsup.v:12:50: Unsupported: weak in a nested property expression
+                                                   : ... note: In instance 't'
+   12 |   assert property (@(posedge clk) strong (a) and weak (a));
+      |                                                  ^~~~
+%Error-UNSUPPORTED: t/t_prop_strength_unsup.v:13:40: Unsupported: strong in a nested property expression
+                                                   : ... note: In instance 't'
+   13 |   assert property (@(posedge clk) a or strong (a));
+      |                                        ^~~~~~
+%Error-UNSUPPORTED: t/t_prop_strength_unsup.v:14:42: Unsupported: strong in a nested property expression
+                                                   : ... note: In instance 't'
+   14 |   assert property (@(posedge clk) if (a) strong (a));
+      |                                          ^~~~~~
+%Error-UNSUPPORTED: t/t_prop_strength_unsup.v:15:49: Unsupported: strong in a nested property expression
+                                                   : ... note: In instance 't'
+   15 |   assert property (@(posedge clk) accept_on (a) strong (a));
+      |                                                 ^~~~~~
+%Error-UNSUPPORTED: t/t_prop_strength_unsup.v:16:40: Unsupported: strong in a nested property expression
+                                                   : ... note: In instance 't'
+   16 |   cover property (@(posedge clk) a |-> strong (a));
+      |                                        ^~~~~~
+%Error-UNSUPPORTED: t/t_prop_strength_unsup.v:19:26: Unsupported: strong in a nested property expression
+                                                   : ... note: In instance 't'
+   19 |     @(posedge clk) a |-> strong (##[0:$] a);
+      |                          ^~~~~~
+%Error: Exiting due to

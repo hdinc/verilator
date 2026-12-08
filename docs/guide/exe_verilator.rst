@@ -108,6 +108,12 @@ Summary:
 
    Disable all assertions. Implies :vlopt:`--no-assert-case`.
 
+   Concurrent assertion directives and declarations used only by those
+   directives are discarded before temporal checking. This allows parsed
+   but unsupported assertion operators to be present when assertions are
+   disabled. Syntax errors and errors reported before this stage still
+   apply. Sequences used as event controls remain active.
+
    In versions before 5.038, assertions were disabled by default, and
    `--assert` was required to enable assertions.
 

@@ -2819,6 +2819,30 @@ public:
     bool sameNode(const AstNode* /*samep*/) const override { return true; }
     bool isSystemFunc() const override { return true; }
 };
+class AstStrongWeak final : public AstNodeExpr {
+    // Explicit sequence-property strength (IEEE 1800-2023 16.12.1).
+    // @astgen op1 := exprp : AstNodeExpr
+    const bool m_isStrong;
+
+public:
+    AstStrongWeak(FileLine* fl, AstNodeExpr* exprp, bool isStrong)
+        : ASTGEN_SUPER_StrongWeak(fl)
+        , m_isStrong{isStrong} {
+        this->exprp(exprp);
+        dtypeSetBit();
+    }
+    ASTGEN_MEMBERS_AstStrongWeak;
+    void dump(std::ostream& str) const override;
+    void dumpJson(std::ostream& str) const override;
+    bool isStrong() const { return m_isStrong; }
+    bool sameNode(const AstNode* samep) const override {
+        return isStrong() == VN_DBG_AS(samep, StrongWeak)->isStrong();
+    }
+    string verilogKwd() const override { return isStrong() ? "strong" : "weak"; }
+    string emitVerilog() override { V3ERROR_NA_RETURN(""); }
+    string emitC() override { V3ERROR_NA_RETURN(""); }
+    bool cleanOut() const override { V3ERROR_NA_RETURN(true); }
+};
 class AstStructSel final : public AstNodeExpr {
     // Unpacked struct/union member access
     // Parents: math|stmt

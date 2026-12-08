@@ -17,12 +17,21 @@ module t (
   bit a1, a2, a3, b1;
   int cyc;
   int seq_hits, seq_hits2, ref_hits, one_hits, dc_hits, arg_hits;
+  int chain_hits;
   int rng_hits, rng_ref;
   int chg_hits, chg_ref;
 
   // verilog_format: off  // verible does not support clocking events inside sequence declarations
   sequence seq;
     @(posedge clk) a ##1 b ##1 c;
+  endsequence
+
+  sequence seq_tail;
+    b ##1 c;
+  endsequence
+
+  sequence seq_chain;
+    @(posedge clk) a ##1 seq_tail;
   endsequence
 
   sequence seq_one;
@@ -59,6 +68,10 @@ module t (
   initial forever begin
     @seq;
     seq_hits2 = seq_hits2 + 1;
+  end
+  initial forever begin
+    @seq_chain;
+    chain_hits = chain_hits + 1;
   end
   initial forever begin
     @seq_one;
@@ -128,6 +141,7 @@ module t (
   final begin
     `checkd(seq_hits, 14);
     `checkd(seq_hits2, 14);
+    `checkd(chain_hits, 14);
     `checkd(ref_hits, 14);
     `checkd(one_hits, 30);
     `checkd(arg_hits, 30);

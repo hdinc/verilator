@@ -996,6 +996,12 @@ module t;
         ) begin
         end
     end
+    property prop_nested_strong;
+    @() (! strong(in##1 in))
+    endproperty
+    property prop_nested_weak;
+    @() (! weak(in))
+    endproperty
     int a;
     int ao;
     initial begin

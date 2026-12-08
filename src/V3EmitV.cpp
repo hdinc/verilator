@@ -1536,6 +1536,12 @@ class EmitVBaseVisitorConst VL_NOT_FINAL : public VNVisitorConst {
         puts(") ");
         iterateConst(nodep->propp());
     }
+    void visit(AstStrongWeak* nodep) override {
+        puts(nodep->verilogKwd());
+        puts("(");
+        iterateConst(nodep->exprp());
+        puts(")");
+    }
     void visit(AstSClocked* nodep) override {
         puts("@(");
         iterateConst(nodep->sensesp());

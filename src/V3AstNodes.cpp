@@ -4316,6 +4316,14 @@ void AstStrengthSpec::dumpJson(std::ostream& str) const {
     dumpJsonStr(str, "strength1", m_s1.ascii());
     dumpJsonGen(str);
 }
+void AstStrongWeak::dump(std::ostream& str) const {
+    Super::dump(str);
+    if (isStrong()) str << " [strong]";
+}
+void AstStrongWeak::dumpJson(std::ostream& str) const {
+    dumpJsonBoolFuncIf(str, isStrong);
+    dumpJsonGen(str);
+}
 void AstStructDType::dump(std::ostream& str) const {
     Super::dump(str);
     if (isClosure()) str << " [CLOSURE]";
