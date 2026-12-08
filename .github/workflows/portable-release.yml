@@ -1,0 +1,53 @@
+---
+# Relay new fork tags to the separate portable packaging repository.
+# SPDX-License-Identifier: LGPL-3.0-only OR Artistic-2.0
+name: Portable release relay
+
+on:
+  push:
+    tags: ['**']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: portable-relay-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  relay:
+    if: github.repository == 'hdinc/verilator' && !github.event.deleted
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Check out tagged compiler
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Tag packaging repository with exact compiler revision
+        env:
+          DEPLOY_KEY: ${{ secrets.PORTABLE_RELEASE_DEPLOY_KEY }}
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$DEPLOY_KEY"
+          source_commit=$(git rev-parse HEAD)
+          relay_tag="fork-$GITHUB_REF_NAME"
+          key_dir=$(mktemp -d "$RUNNER_TEMP/portable-key.XXXXXX")
+          trap 'rm -rf "$key_dir"' EXIT
+          printf '%s\n' "$DEPLOY_KEY" > "$key_dir/id_ed25519"
+          chmod 600 "$key_dir/id_ed25519"
+          gh api meta --jq '.ssh_keys[] | "github.com " + .' > "$key_dir/known_hosts"
+          export GIT_SSH_COMMAND="ssh -i $key_dir/id_ed25519 -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$key_dir/known_hosts"
+          git clone --depth 1 --branch main git@github.com:hdinc/verilator-portable.git "$key_dir/packaging"
+          cd "$key_dir/packaging"
+          if [[ -n "$(git ls-remote origin "refs/tags/$relay_tag")" ]]; then
+            echo "Relay tag already exists: $relay_tag; use a new fork tag for a new release."
+            exit 0
+          fi
+          git config user.name 'portable-release[bot]'
+          git config user.email 'portable-release[bot]@users.noreply.github.com'
+          printf 'source_commit=%s\nsource_tag=%s\n' "$source_commit" "$GITHUB_REF_NAME" > "$key_dir/tag-message"
+          git tag -a "$relay_tag" -F "$key_dir/tag-message"
+          git push origin "refs/tags/$relay_tag"
