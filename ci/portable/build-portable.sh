@@ -9,7 +9,6 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 REPO="$(git -C "$HERE" rev-parse --show-toplevel)"
 OUT="$HERE/out"
 IMAGE="quay.io/pypa/manylinux2014_x86_64"
-JEMALLOC_VER="5.3.0"
 
 if [ -n "$(git -C "$REPO" status --porcelain --untracked-files=normal)" ]; then
   echo "Commit source changes before building a release." >&2
@@ -27,7 +26,7 @@ docker run --rm \
   -v "$REPO:/src:ro" \
   -v "$OUT:/out" \
   -v "$HERE/container-build.sh:/container-build.sh:ro" \
-  -e TAG="$TAG" -e JEMALLOC_VER="$JEMALLOC_VER" \
+  -e TAG="$TAG" \
   -e SOURCE_COMMIT="$SOURCE_COMMIT" -e VERILATOR_SRC_VERSION="$SOURCE_VERSION" \
   -e BUILD_JOBS="${BUILD_JOBS:-8}" \
   -e HOST_UID="$(id -u)" -e HOST_GID="$(id -g)" \

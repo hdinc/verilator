@@ -8,28 +8,50 @@ PREFIX="/opt/verilator-$VER"          # compiled-in fallback root; wrapper scrip
 STAGE="/tmp/stage"
 NAME="verilator-$VER-linux-x86_64-glibc2.17"
 JOBS="${BUILD_JOBS:-8}"
+JEMALLOC_VER="5.3.0"  # fetch below pins its checksum
 
 echo "=== toolchain"
 # manylinux keeps CPython builds under /opt/python; put one on PATH as python3 (build-time only).
 export PATH="$(ls -d /opt/python/cp3*/bin | sort -V | tail -1):$PATH"
 # Build-only tools from upstream tarballs: CentOS 7 is EOL and its yum archive (vault.centos.org)
 # throttles/403s, which made builds flaky.
-build_tool() {  # url, extra configure args...
-  local url="$1"; shift
+# fetch OUT SHA256 URL...: try each URL in turn (mirrors go down; old curl does not retry
+# refused/timed-out connections) and accept only the pinned checksum. IPv4 only: Docker has
+# no IPv6 route and CentOS 7 curl does not fall back from an unreachable IPv6 address.
+fetch() {
+  local out="$1" sum="$2"; shift 2
+  local url
+  for url in "$@"; do
+    if curl -4 -fsSL --retry 3 --connect-timeout 30 --max-time 600 -o "$out" "$url" \
+        && echo "$sum  $out" | sha256sum -c --quiet -; then
+      return 0
+    fi
+    echo "download failed or checksum mismatch: $url" >&2
+  done
+  return 1
+}
+GNU_MIRRORS="https://mirrors.kernel.org/gnu https://ftp.gnu.org/gnu https://ftpmirror.gnu.org/gnu"
+build_tool() {  # archive, sha256, urls (space-separated), extra configure args...
+  local archive="$1" sum="$2" urls="$3"; shift 3
   local d; d="$(mktemp -d)"
-  curl -fsSL --retry 5 "$url" | tar -C "$d" -x --strip-components=1 -f - "--$( [[ $url == *.xz ]] && echo xz || echo gzip )"
+  # shellcheck disable=SC2086
+  fetch "$d/$archive" "$sum" $urls
+  tar -C "$d" -xf "$d/$archive" --strip-components=1
   (cd "$d" && ./configure -q --prefix=/usr/local "$@" && make -s -j"$JOBS" && make -s install) >/dev/null
   rm -rf "$d"
 }
-build_tool https://ftp.gnu.org/gnu/bison/bison-3.8.2.tar.xz --disable-nls
-build_tool https://github.com/westes/flex/releases/download/v2.6.4/flex-2.6.4.tar.gz --disable-nls
-build_tool https://ftp.gnu.org/gnu/help2man/help2man-1.49.3.tar.xz --disable-nls
+build_tool bison-3.8.2.tar.xz 9bba0214ccf7f1079c5d59210045227bcf619519840ebfa80cd3849cff5a5bf2 \
+  "$(for m in $GNU_MIRRORS; do printf '%s ' "$m/bison/bison-3.8.2.tar.xz"; done)" --disable-nls
+build_tool flex-2.6.4.tar.gz e87aae032bf07c26f85ac0ed3250998c37621d95f8bd748b31f15b33c45ee995 \
+  https://github.com/westes/flex/releases/download/v2.6.4/flex-2.6.4.tar.gz --disable-nls
+build_tool help2man-1.49.3.tar.xz 4d7e4fdef2eca6afe07a2682151cea78781e0a4e8f9622142d9f70c083a2fd4f \
+  "$(for m in $GNU_MIRRORS; do printf '%s ' "$m/help2man/help2man-1.49.3.tar.xz"; done)" --disable-nls
 hash -r
 g++ --version | head -1; flex --version; bison --version | head -1; python3 --version; perl -v | sed -n 2p
 
 echo "=== static jemalloc $JEMALLOC_VER"
 cd /tmp
-curl -fsSL -o jemalloc.tar.bz2 \
+fetch jemalloc.tar.bz2 2db82d1e7119df3e71b7640219b6dfe84789bc0537983c3b7ac4f7189aecfeaa \
   "https://github.com/jemalloc/jemalloc/releases/download/$JEMALLOC_VER/jemalloc-$JEMALLOC_VER.tar.bz2"
 tar xjf jemalloc.tar.bz2
 cd "jemalloc-$JEMALLOC_VER"
