@@ -1,53 +1,111 @@
 ---
-# Relay new fork tags to the separate portable packaging repository.
+# Build, validate and publish portable Linux releases of this fork.
 # SPDX-License-Identifier: LGPL-3.0-only OR Artistic-2.0
-name: Portable release relay
+name: Portable release
 
 on:
   push:
-    tags: ['**']
+    tags: ['portable-*']
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: portable-relay-${{ github.ref }}
+  group: portable-${{ github.ref }}
   cancel-in-progress: false
 
+defaults:
+  run:
+    # Explicit bash adds pipefail, so `| tee` cannot hide a failing build or test.
+    shell: bash
+
 jobs:
-  relay:
-    if: github.repository == 'hdinc/verilator' && !github.event.deleted
+  build:
+    if: github.repository == 'hdinc/verilator'
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 90
+    outputs:
+      label: ${{ steps.version.outputs.label }}
     steps:
-      - name: Check out tagged compiler
+      - name: Check out compiler
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Tag packaging repository with exact compiler revision
-        env:
-          DEPLOY_KEY: ${{ secrets.PORTABLE_RELEASE_DEPLOY_KEY }}
-          GH_TOKEN: ${{ github.token }}
-        shell: bash
+      - name: Identify build
+        id: version
         run: |
-          set -euo pipefail
-          test -n "$DEPLOY_KEY"
-          source_commit=$(git rev-parse HEAD)
-          relay_tag="fork-$GITHUB_REF_NAME"
-          key_dir=$(mktemp -d "$RUNNER_TEMP/portable-key.XXXXXX")
-          trap 'rm -rf "$key_dir"' EXIT
-          printf '%s\n' "$DEPLOY_KEY" > "$key_dir/id_ed25519"
-          chmod 600 "$key_dir/id_ed25519"
-          gh api meta --jq '.ssh_keys[] | "github.com " + .' > "$key_dir/known_hosts"
-          export GIT_SSH_COMMAND="ssh -i $key_dir/id_ed25519 -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$key_dir/known_hosts"
-          git clone --depth 1 --branch main git@github.com:hdinc/verilator-portable.git "$key_dir/packaging"
-          cd "$key_dir/packaging"
-          if [[ -n "$(git ls-remote origin "refs/tags/$relay_tag")" ]]; then
-            echo "Relay tag already exists: $relay_tag; use a new fork tag for a new release."
-            exit 0
+          commit=$(git rev-parse HEAD)
+          version=$(sed -n 's/^AC_INIT(\[Verilator\],\[\([0-9.]*\) .*/\1/p' configure.ac)
+          [[ "$version" =~ ^[0-9]+\.[0-9]+$ ]]
+          echo "label=$version-fork-${commit:0:12}" >> "$GITHUB_OUTPUT"
+      - name: Build in manylinux2014 Docker
+        env:
+          BUILD_JOBS: '4'
+          BUILD_LABEL: ${{ steps.version.outputs.label }}
+        run: ci/portable/build-portable.sh "$BUILD_LABEL" 2>&1 | tee build.log
+      - name: Validate checksum and archive
+        run: |
+          (cd ci/portable/out && sha256sum -c ./*.sha256)
+          tar -tzf ci/portable/out/*.tar.gz > /dev/null
+      - name: Validate on AlmaLinux 9 Docker
+        run: ci/portable/test-on-alma9.sh ci/portable/out/*.tar.gz 2>&1 | tee alma9.log
+      - name: Save validated package
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: portable-package
+          path: |
+            ci/portable/out/*.tar.gz
+            ci/portable/out/*.sha256
+          if-no-files-found: error
+          retention-days: 14
+      - name: Save diagnostic logs
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: portable-logs
+          path: |
+            build.log
+            alma9.log
+          if-no-files-found: ignore
+          retention-days: 7
+
+  publish:
+    needs: build
+    if: github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - name: Download validated package
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: portable-package
+          path: out
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          BUILD_LABEL: ${{ needs.build.outputs.label }}
+        run: |
+          (cd out && sha256sum -c ./*.sha256)
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            echo "Release already exists: $GITHUB_REF_NAME; refusing to replace its assets." >&2
+            exit 1
           fi
-          git config user.name 'portable-release[bot]'
-          git config user.email 'portable-release[bot]@users.noreply.github.com'
-          printf 'source_commit=%s\nsource_tag=%s\n' "$source_commit" "$GITHUB_REF_NAME" > "$key_dir/tag-message"
-          git tag -a "$relay_tag" -F "$key_dir/tag-message"
-          git push origin "refs/tags/$relay_tag"
+          cat > "$RUNNER_TEMP/release-notes.md" <<EOF
+          Portable Verilator for Linux x86_64, glibc >= 2.17. Validated on AlmaLinux 9.
+
+          Compiler: https://github.com/$GH_REPO/commit/$GITHUB_SHA
+
+          Verify the tar.gz with the attached SHA256 file, extract it and add its \`bin\`
+          directory to PATH. Building simulation models also needs Perl, Python 3, make,
+          a C++ compiler, zlib and LZ4 development packages.
+
+          Nested strong/weak syntax parses and can be discarded with \`--no-assert\`.
+          Evaluation of nested strong/weak remains unsupported when assertions are enabled.
+          EOF
+          gh release create "$GITHUB_REF_NAME" out/*.tar.gz out/*.sha256 \
+            --verify-tag --title "Verilator $BUILD_LABEL" \
+            --notes-file "$RUNNER_TEMP/release-notes.md"
