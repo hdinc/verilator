@@ -1876,7 +1876,7 @@ net_declaration<nodep>:         // IEEE: net_declaration - excluding implict
         ;
 
 net_declarationFront:           // IEEE: beginning of net_declaration
-                net_declRESET net_type driveStrengthE net_scalaredE net_dataTypeE
+                net_declRESET net_type driveOrChargeStrengthE net_scalaredE net_dataTypeE
                         { VARDTYPE_NDECL($5);
                           GRAMMARP->setNetStrength($3); }
         |       net_declRESET yINTERCONNECT signingE rangeListE
@@ -5957,6 +5957,12 @@ strength1<strength>:
 driveStrengthE<strengthSpecp>:
                 /* empty */                             { $$ = nullptr; }
         |       driveStrength                           { $$ = $1; }
+        ;
+
+driveOrChargeStrengthE<strengthSpecp>:  // IEEE: [ drive_strength | charge_strength ]
+                driveStrengthE                          { $$ = $1; }
+        //                      // IEEE: charge_strength, only meaningful on unsupported trireg; ignored
+        |       yP_PAR__STRENGTH ygenSTRENGTH ')'       { $$ = nullptr; }
         ;
 
 driveStrength<strengthSpecp>:
