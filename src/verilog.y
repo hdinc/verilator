@@ -5707,12 +5707,17 @@ gateDecl<nodep>:
         |       yPULLUP   pullup_strengthE   delay_controlE gatePullupList ';'     { $$ = $4; DELAY_LIST($4, $3); }
         |       yNMOS     delay_controlE gateBufif1List ';'     { $$ = $3; DELAY_LIST($3, $2); }
         |       yPMOS     delay_controlE gateBufif0List ';'     { $$ = $3; DELAY_LIST($3, $2); }
+        |       yRNMOS    delay_controlE gateBufif1List ';'
+                        { $$ = $3; DELAY_LIST($3, $2);
+                          // IEEE 1800-2023 28.13: resistive switches reduce strong drive to pull
+                          STRENGTH_LIST($3, new AstStrengthSpec{$1, VStrength::PULL, VStrength::PULL}); }
+        |       yRPMOS    delay_controlE gateBufif0List ';'
+                        { $$ = $3; DELAY_LIST($3, $2);
+                          STRENGTH_LIST($3, new AstStrengthSpec{$1, VStrength::PULL, VStrength::PULL}); }
         //
         |       yTRAN delay_controlE gateUnsupList ';'          { $$ = $3; GATEUNSUP($3, "tran"); }
         |       yRCMOS delay_controlE gateUnsupList ';'         { $$ = $3; GATEUNSUP($3, "rcmos"); }
         |       yCMOS delay_controlE gateUnsupList ';'          { $$ = $3; GATEUNSUP($3, "cmos"); }
-        |       yRNMOS delay_controlE gateUnsupList ';'         { $$ = $3; GATEUNSUP($3, "rmos"); }
-        |       yRPMOS delay_controlE gateUnsupList ';'         { $$ = $3; GATEUNSUP($3, "pmos"); }
         |       yRTRAN delay_controlE gateUnsupList ';'         { $$ = $3; GATEUNSUP($3, "rtran"); }
         |       yRTRANIF0 delay_controlE gateUnsupList ';'      { $$ = $3; GATEUNSUP($3, "rtranif0"); }
         |       yRTRANIF1 delay_controlE gateUnsupList ';'      { $$ = $3; GATEUNSUP($3, "rtranif1"); }
