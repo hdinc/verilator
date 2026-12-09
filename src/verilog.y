@@ -634,6 +634,7 @@ BISONPRE_VERSION(3.7,%define api.header.include {"V3ParseBison.h"})
 %token<fl>              yD_COS          "$cos"
 %token<fl>              yD_COSH         "$cosh"
 %token<fl>              yD_COUNTBITS    "$countbits"
+%token<fl>              yD_COUNTDRIVERS "$countdrivers"
 %token<fl>              yD_COUNTONES    "$countones"
 %token<fl>              yD_COVERAGE_CONTROL "$coverage_control"
 %token<fl>              yD_DIMENSIONS   "$dimensions"
@@ -4506,6 +4507,14 @@ system_f_or_t_expr_call<nodeExprp>:  // IEEE: part of system_tf_call (can be tas
         |       yD_COUNTBITS '(' expr ',' expr ',' expr ',' expr ',' exprList ')'
                         { $$ = new AstCountBits{$1, $3, $5, $7, $9};
                           BBUNSUP($11, "Unsupported: $countbits with more than 3 control fields"); }
+        |       yD_COUNTDRIVERS '(' expr ')'
+                        { $$ = new AstConst{$1, AstConst::BitFalse{}};
+                          VL_DO_DANGLING($3->deleteTree(), $3);
+                          if (!v3Global.opt.stubCountDrivers()) {
+                              $1->v3warn(E_UNSUPPORTED, "Unsupported: optional reserved word not implemented: '$countdrivers'"
+                                                        " (IEEE 1800-2023 Annex D)\n"
+                                                        << $1->warnMore() << "... Use --stub-countdrivers to return 0");
+                          } }
         |       yD_COUNTONES '(' expr ')'               { $$ = new AstCountOnes{$1, $3}; }
         |       yD_COVERAGE_CONTROL '(' expr ',' expr ',' expr ',' expr ')'  {
                           const AstParseRef* const rootp = VN_CAST($9, ParseRef);

@@ -1,4 +1,5 @@
 %Error-UNSUPPORTED: t/t_sys_annexd_unsup.v:17:11: Unsupported: optional reserved word not implemented: '$countdrivers' (IEEE 1800-2023 Annex D)
+                                                : ... Use --stub-countdrivers to return 0
    17 |     val = $countdrivers(w);
       |           ^~~~~~~~~~~~~
                     ... For error description see https://verilator.org/warn/UNSUPPORTED?v=latest

@@ -226,7 +226,7 @@ vnum    {vnum1}|{vnum2}|{vnum3}|{vnum4}|{vnum5}
   "$ceil"               { FL; return yD_CEIL; }
   "$cos"                { FL; return yD_COS; }
   "$cosh"               { FL; return yD_COSH; }
-  "$countdrivers"       { FL; STR; ERROR_ANNEXD_WORD(); return yaD_PLI; }
+  "$countdrivers"       { FL; return yD_COUNTDRIVERS; }
   "$display"            { FL; return yD_DISPLAY; }
   "$displayb"           { FL; return yD_DISPLAYB; }
   "$displayh"           { FL; return yD_DISPLAYH; }

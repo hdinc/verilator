@@ -2134,6 +2134,14 @@ Summary:
    option allowed for backward compatibility with versions before Verilator
    5.006, when Verilator would always pack unpacked structures.
 
+.. option:: --stub-countdrivers
+
+   Make the optional :code:`$countdrivers` system function (IEEE 1800-2023
+   Annex D) always return 0, meaning no more than one driver, instead of
+   reporting it as unsupported. Only the single-argument form is accepted.
+   Intended for cell libraries that use :code:`$countdrivers` to report bus
+   contention, which a 2-state simulation cannot produce.
+
 .. option:: -sv
 
    Specifies SystemVerilog language features should be enabled; equivalent
